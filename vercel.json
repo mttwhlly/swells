@@ -1,4 +1,5 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "src/app/api/admin/request-forecast/route.ts": {
       "maxDuration": 300
@@ -7,5 +8,15 @@
       "maxDuration": 30
     }
   },
-  "regions": ["iad1"]
+  "regions": [
+    "iad1"
+  ],
+  "schedules": {
+    "surf-forecast": {
+      "schedule": "0 5,9,13,16 * * *",
+      "timezone": "America/New_York",
+      "path": "/api/admin/request-forecast",
+      "requestMethod": "GET"
+    }
+  }
 }

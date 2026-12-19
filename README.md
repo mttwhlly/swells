@@ -23,9 +23,9 @@ Browser → /api/surf-report (GET)
            └── cache miss → /api/surfability → Bun AI service → save to DB → return
 ```
 
-Report generation runs in a **separate Bun service** (`bun-service/`), not inside Next.js — deployed independently on Coolify. The Next.js app only calls it over HTTP; if it's unreachable, `/api/surf-report` falls back to a local deterministic template.
+Report generation runs in a **separate Bun service** (`bun-service/`), not inside Next.js — deployed independently as its own Vercel project (`swells-ai`, Bun runtime). The Next.js app only calls it over HTTP; if it's unreachable, `/api/surf-report` falls back to a local deterministic template.
 
-A GitHub Actions cron (`.github/workflows/surf-cron.yml`) hits `/api/admin/request-forecast` 4×/day, which clears the cache and asks the Bun service to pre-generate every location — so a live user request almost never triggers synchronous AI generation.
+A Vercel schedule (`surf-forecast` in `vercel.json`) hits `/api/admin/request-forecast` 4×/day, which clears the cache and asks the Bun service to pre-generate every location — so a live user request almost never triggers synchronous AI generation.
 
 Full breakdown of each layer: [`bun-service/CLAUDE.md`](bun-service/CLAUDE.md) and the root [`CLAUDE.md`](CLAUDE.md).
 
@@ -48,12 +48,12 @@ The report pipeline is built to fail safely rather than fail confidently:
 ## Tech Stack
 
 - **Frontend**: Next.js 14 (App Router), React, TypeScript, Tailwind CSS, TanStack Query
-- **Report generation**: separate Bun service — Vercel AI SDK (`generateObject`) against Claude Haiku and GPT-4o-mini, deployed on Coolify
+- **Report generation**: separate Bun service — Vercel AI SDK (`generateObject`) against Claude Haiku and GPT-4o-mini, deployed on Vercel
 - **Database**: Neon PostgreSQL
 - **Audio**: ElevenLabs TTS
 - **Email**: Resend (spot suggestions + reliability alerts)
 - **Data sources**: Open-Meteo Marine API, Open-Meteo Weather API, NOAA Tides & Currents API
-- **Deployment**: Vercel (Next.js app) + Coolify (Bun service) + GitHub Actions (cron, eval CI gate)
+- **Deployment**: Vercel (Next.js app, Bun service, cron schedule) + GitHub Actions (eval CI gate)
 
 ## Getting Started
 
@@ -155,8 +155,8 @@ bun-service/
 ## Deployment
 
 - **Next.js app** → Vercel. Set the env vars above in the Vercel dashboard.
-- **Bun AI service** → Docker on Coolify, base directory `/bun-service`. Set its env vars there.
-- **Cron** → GitHub Actions (`.github/workflows/surf-cron.yml`), 4×/day, hits `/api/admin/request-forecast`.
+- **Bun AI service** → Vercel project `swells-ai`, root directory `bun-service/` (Bun runtime via `bun-service/vercel.json`; `api/index.ts` wraps `handleRequest`). Set its env vars there.
+- **Cron** → Vercel schedule `surf-forecast` (`vercel.json`), 5am/9am/1pm/4pm America/New_York, hits `/api/admin/request-forecast` with `Authorization: Bearer $CRON_SECRET`.
 - **Eval gate** → GitHub Actions (`.github/workflows/eval-prompt.yml`), runs on changes to `bun-service/index.ts` or `bun-service/eval/**`. Needs `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` set as repo secrets.
 
 ## Scripts

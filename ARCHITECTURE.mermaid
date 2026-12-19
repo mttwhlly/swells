@@ -19,7 +19,7 @@ flowchart TD
     end
 
     %% ---------- Bun service ----------
-    subgraph BunSvc["bun-service/ — source in this repo, deployed separately on Coolify"]
+    subgraph BunSvc["bun-service/ — source in this repo, deployed separately as Vercel project swells-ai"]
         BunGen["POST /generate-surf-report<br/>Prompt gets body-scale 'Surf Size', never feet"]
         Ladder{"Model ladder"}
         Haiku["Claude Haiku<br/>primary"]
@@ -37,7 +37,7 @@ flowchart TD
     end
 
     NeonDB[("Neon PostgreSQL<br/>surf_reports · location_requests<br/>push_subscriptions")]
-    Cron["GitHub Actions cron<br/>4x daily, all locations"]
+    Cron["Vercel schedule<br/>4x daily, all locations"]
 
     %% ---------- Flow ----------
     User --> UI
