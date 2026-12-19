@@ -52,13 +52,9 @@ export async function GET(request: NextRequest) {
     `;
     console.log(`🗑️ Cleaned up ${cleanupResult.length} old reports (>24h)`);
 
-    // Clear current cache for all locations
-    const clearResult = await sql`
-      DELETE FROM surf_reports
-      WHERE timestamp >= NOW() - INTERVAL '24 hours'
-      RETURNING id, location
-    `;
-    console.log(`🗑️ Cleared ${clearResult.length} current cached reports`);
+    // The current reports are left in place: each new report supersedes its
+    // location's previous one on save (readers take the newest), so a location
+    // that fails this run keeps serving its last report instead of going empty.
 
     // Generate fresh report for each location sequentially
     const results: Array<{ slug: string; name: string; success: boolean; reportId?: string; error?: string }> = [];
@@ -114,7 +110,7 @@ export async function GET(request: NextRequest) {
       await sendReliabilityAlert(
         `Cron: ${failed}/${LOCATIONS.length} location(s) failed to generate`,
         `${succeeded}/${LOCATIONS.length} locations succeeded in ${totalTime}ms.\n\nFailed:\n${failureLines}\n\n` +
-        `This run cleared these locations' cached reports before generating, so each will generate a report on demand at its next visit, until the next scheduled run or a manual retry.`
+        `These locations keep serving their previous report until the next scheduled run or a manual retry; once it's over 8 hours old, a visit generates a fresh one on demand.`
       );
     }
 
@@ -126,7 +122,6 @@ export async function GET(request: NextRequest) {
       performance: { total_time_ms: totalTime, within_timeout: totalTime < 55000 },
       actions: {
         old_reports_cleaned: cleanupResult.length,
-        current_cache_cleared: clearResult.length,
         locations_succeeded: succeeded,
         locations_failed: failed,
         results,

@@ -60,7 +60,7 @@ Browser → /api/surf-report (GET)
            └── Cache miss → fetch /api/surfability → POST to Bun AI service → save to DB → return
 ```
 
-**Cron job** (`/api/admin/request-forecast`, 4× daily): clears the DB cache, then calls the Bun service to pre-generate a fresh report so user requests are always served from cache.
+**Cron job** (`/api/admin/request-forecast`, 4× daily): calls the Bun service to pre-generate a fresh report per location so user requests are served from cache. It doesn't clear the cache first: a new report supersedes the previous one on save, so a failed location keeps its last report.
 
 ### Public status endpoint (`/api/now`)
 

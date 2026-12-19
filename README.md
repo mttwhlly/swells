@@ -24,7 +24,7 @@ Browser → /api/surf-report (GET)
 
 Report generation runs in a **separate Bun service** (`bun-service/`), not inside Next.js — deployed independently as its own Vercel project (`swells-ai`, Bun runtime). The Next.js app only calls it over HTTP; if it's unreachable, `/api/surf-report` falls back to a local deterministic template.
 
-A Vercel schedule (`surf-forecast` in `vercel.json`) hits `/api/admin/request-forecast` 4×/day, which clears the cache and asks the Bun service to pre-generate every location — so a live user request almost never triggers synchronous AI generation.
+A Vercel schedule (`surf-forecast` in `vercel.json`) hits `/api/admin/request-forecast` 4×/day, which asks the Bun service to pre-generate every location (each new report supersedes the previous one; nothing is cleared first) — so a live user request almost never triggers synchronous AI generation.
 
 Full breakdown of each layer: [`bun-service/CLAUDE.md`](bun-service/CLAUDE.md) and the root [`CLAUDE.md`](CLAUDE.md).
 
@@ -107,7 +107,7 @@ src/app/
 │   ├── health/                      # Dependency-aware readiness check
 │   ├── now/                         # Public St. Augustine status phrase for mattwhalley.com
 │   └── admin/
-│       ├── request-forecast/       # Cron entrypoint — clears cache, triggers regeneration, alerts on failure
+│       ├── request-forecast/       # Cron entrypoint — triggers regeneration, alerts on failure
 │       └── save-report/             # Receives generated reports from the Bun service
 ├── components/
 │   ├── LocationGate.tsx            # First-visit location picker
