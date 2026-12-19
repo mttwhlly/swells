@@ -11,7 +11,6 @@ Report generation is a two-model pipeline — Claude Haiku, with GPT-4o-mini as 
 - **Real, unfaked data** — wave height/period/swell direction (Open-Meteo Marine), wind (Open-Meteo Weather), tides (NOAA). If a source fails, the conditions API returns `503` rather than estimating.
 - **Buoy-calibrated wave height** — global wave models resolve open ocean, not the sandbars each beach sits behind, so they run consistently small at some spots and large at others (~43% low at St. Augustine, ~25% high on Oahu). Each spot carries a correction factor fitted against its nearest NDBC buoy and validated out-of-sample.
 - **Size in body scale, not feet** — forecasts report significant wave height offshore, which is smaller than the wave face you ride. Reports say "chest to shoulder high" rather than quoting a number that invites the wrong comparison.
-- **Audio reports** — on-demand text-to-speech via ElevenLabs
 - **"Suggest a spot"** — inline form that emails a notification and stores the request in Postgres
 - **Installable PWA** — manifest + service worker with offline caching, install prompt, and push notifications wired end to end (per-subscriber condition thresholds, evaluated on each cron run)
 
@@ -50,7 +49,6 @@ The report pipeline is built to fail safely rather than fail confidently:
 - **Frontend**: Next.js 14 (App Router), React, TypeScript, Tailwind CSS, TanStack Query
 - **Report generation**: separate Bun service — Vercel AI SDK (`generateObject`) against Claude Haiku and GPT-4o-mini, deployed on Vercel
 - **Database**: Neon PostgreSQL
-- **Audio**: ElevenLabs TTS
 - **Email**: Resend (spot suggestions + reliability alerts)
 - **Data sources**: Open-Meteo Marine API, Open-Meteo Weather API, NOAA Tides & Currents API
 - **Deployment**: Vercel (Next.js app, Bun service, cron schedule) + GitHub Actions (eval CI gate)
@@ -105,7 +103,6 @@ src/app/
 ├── api/
 │   ├── surf-report/               # Main report endpoint — cache-first, falls back to Bun service
 │   ├── surfability/                # Real-time conditions — strict, no fallback estimates
-│   ├── audio-report/                # On-demand ElevenLabs TTS
 │   ├── location-request/           # "Suggest a spot" form handler
 │   ├── health/                      # Dependency-aware readiness check
 │   ├── now/                         # Public St. Augustine status phrase for mattwhalley.com
@@ -143,7 +140,6 @@ bun-service/
 
 - `GET /api/surf-report?location=<slug>` — AI-generated report (cache-first, ~8h TTL)
 - `GET /api/surfability?location=<slug>` — real-time conditions and scoring (503 if any source fails)
-- `GET /api/audio-report?location=<slug>` — TTS audio of the current report
 - `POST /api/location-request` — spot suggestion form
 - `GET /api/health` — dependency-aware readiness check
 - `GET /api/now` — public `{ status, updatedAt }` for St. Augustine ("clean and waist-high"); reads the stored report only, `status: null` when missing or over 6h old, edge-cached 20 min, CORS limited to mattwhalley.com and localhost/127.0.0.1 on any port

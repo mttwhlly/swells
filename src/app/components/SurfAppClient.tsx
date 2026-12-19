@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useSurfReportOptimized } from '../hooks/useSurfReportOptimized';
 import { SurfReportCard } from './surf/SurfReportCard';
 import { ErrorCard } from './ui/ErrorCard';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { SurfReport } from '../types/surf-report';
 import { getLocation, LOCATIONS } from '../lib/locations';
 import { describeWaveSize } from '@/lib/waveSize';
@@ -102,8 +102,6 @@ export function SurfAppClient({ initialReport, locationSlug }: Props) {
   const [notifyMaxHeight, setNotifyMaxHeight] = useState('3');
   const [notifyMinPeriod, setNotifyMinPeriod] = useState('10');
   const isStandalone = useSyncExternalStore(subscribeToStandalone, getStandaloneSnapshot, getStandaloneServerSnapshot);
-  const [audioState, setAudioState] = useState<'idle' | 'loading' | 'playing'>('idle');
-  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [suggestState, setSuggestState] = useState<'idle' | 'form' | 'submitting' | 'done'>('idle');
   const [suggestSpotName, setSuggestSpotName] = useState('');
   const [suggestCityState, setSuggestCityState] = useState('');
@@ -194,44 +192,8 @@ export function SurfAppClient({ initialReport, locationSlug }: Props) {
   }
 
   const showInstall = !isStandalone && !!installPrompt && !!surfReport && !reportLoading;
-  const showListen = !!surfReport && !reportLoading;
   const showNotify = pushSupported && !!surfReport && !reportLoading;
   const showIOSHint = isIOS && !isStandalone && !showInstall && !showNotify && !!surfReport && !reportLoading;
-
-  async function handleListen() {
-    if (audioState === 'playing') {
-      audioRef.current?.pause();
-      setAudioState('idle');
-      return;
-    }
-    if (!surfReport || audioState === 'loading') return;
-
-    setAudioState('loading');
-    try {
-      const res = await fetch('/api/audio-report', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: surfReport.report }),
-      });
-      if (!res.ok) throw new Error('Audio generation failed');
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audio.playbackRate = 1.1;
-      audioRef.current = audio;
-      const cleanup = () => { setAudioState('idle'); URL.revokeObjectURL(url); };
-      audio.onended = cleanup;
-      audio.onerror = cleanup;
-      await new Promise<void>((resolve) => {
-        audio.addEventListener('canplay', () => resolve(), { once: true });
-        audio.load();
-      });
-      setAudioState('playing');
-      audio.play();
-    } catch {
-      setAudioState('idle');
-    }
-  }
 
   async function handleNotify() {
     if (pushState === 'subscribed') {
@@ -600,55 +562,6 @@ export function SurfAppClient({ initialReport, locationSlug }: Props) {
               )}
             </AnimatePresence>
           </div>
-
-          <AnimatePresence>
-            {showListen && (
-              <motion.div
-                className="flex items-center"
-                initial={{ opacity: 0, width: 0 }}
-                animate={{ opacity: 1, width: 'auto' }}
-                exit={{ opacity: 0, width: 0 }}
-                transition={{ type: 'spring', stiffness: 480, damping: 32, mass: 0.7 }}
-                style={{ overflow: 'hidden' }}
-              >
-                <div className="w-px h-6 bg-gray-200 dark:bg-neutral-600 shrink-0" />
-                <motion.button
-                  onClick={handleListen}
-                  whileTap={{ scale: 0.93 }}
-                  disabled={audioState === 'loading'}
-                  className="flex items-center gap-2 px-3 sm:px-4 py-3 text-sm font-mono text-gray-500 dark:text-neutral-300 hover:text-gray-800 dark:hover:text-neutral-100 hover:bg-gray-50 dark:hover:bg-neutral-700 transition-colors whitespace-nowrap disabled:cursor-wait"
-                  title={audioState === 'playing' ? 'Pause' : 'Listen to surf report'}
-                >
-                  {audioState === 'idle' && (
-                    <>
-                      <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none">
-                        <polygon points="5,3 19,12 5,21" />
-                      </svg>
-                      <span className="hidden sm:inline">Listen</span>
-                    </>
-                  )}
-                  {audioState === 'loading' && (
-                    <>
-                      <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="animate-spin">
-                        <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
-                        <path d="M12 2a10 10 0 0 1 10 10" />
-                      </svg>
-                      <span className="hidden sm:inline">Loading…</span>
-                    </>
-                  )}
-                  {audioState === 'playing' && (
-                    <>
-                      <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none">
-                        <rect x="6" y="4" width="4" height="16" rx="1" />
-                        <rect x="14" y="4" width="4" height="16" rx="1" />
-                      </svg>
-                      <span className="hidden sm:inline">Playing</span>
-                    </>
-                  )}
-                </motion.button>
-              </motion.div>
-            )}
-          </AnimatePresence>
 
           <AnimatePresence>
             {showInstall && (
