@@ -35,9 +35,14 @@ export async function GET(request: NextRequest) {
       throw new Error('BUN_SERVICE_URL not configured');
     }
 
-    const protocol = request.headers.get('x-forwarded-proto') || 'https';
-    const host = request.headers.get('host');
-    const vercelUrl = `${protocol}://${host}`;
+    // The Bun service calls back into this app for surf data and to save reports.
+    // Use the public production domain: a Vercel Schedule invokes this route on the
+    // deployment's *.vercel.app host, which sits behind Deployment Protection and
+    // answers with a login redirect instead of JSON.
+    const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    const vercelUrl = productionHost
+      ? `https://${productionHost}`
+      : `${request.headers.get('x-forwarded-proto') || 'https'}://${request.headers.get('host')}`;
 
     // Clear stale reports (>24h) for all locations
     const cleanupResult = await sql`
@@ -109,10 +114,12 @@ export async function GET(request: NextRequest) {
       await sendReliabilityAlert(
         `Cron: ${failed}/${LOCATIONS.length} location(s) failed to generate`,
         `${succeeded}/${LOCATIONS.length} locations succeeded in ${totalTime}ms.\n\nFailed:\n${failureLines}\n\n` +
-        `These locations are still serving whatever report is already cached (up to 24h old) until the next scheduled run or a manual retry.`
+        `This run cleared these locations' cached reports before generating, so each will generate a report on demand at its next visit, until the next scheduled run or a manual retry.`
       );
     }
 
+    // A non-2xx status when nothing was generated, so the schedule's execution
+    // history records the run as failed instead of succeeded.
     return NextResponse.json({
       success: failed === 0,
       timestamp: new Date().toISOString(),
@@ -124,7 +131,7 @@ export async function GET(request: NextRequest) {
         locations_failed: failed,
         results,
       },
-    });
+    }, { status: succeeded === 0 ? 502 : 200 });
 
   } catch (error) {
     const totalTime = Date.now() - startTime;
