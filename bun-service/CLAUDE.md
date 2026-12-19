@@ -18,7 +18,7 @@ bun start    # production run
 
 ## Architecture
 
-Single-file service (`index.ts`) deployed as a Docker container on Coolify. Receives a cron trigger, fetches surf data from the Next.js app, generates an AI report, and saves the result back to the Next.js app.
+Single-file service (`index.ts`) deployed as a Vercel Function on the Bun runtime (Vercel project `swells-ai`; `api/index.ts` wraps `handleRequest`, `vercel.json` rewrites every path to it). `bun run index.ts` still runs it locally. Receives a cron trigger, fetches surf data from the Next.js app, generates an AI report, and saves the result back to the Next.js app.
 
 **Model fallback ladder** (`generateDetailedSurfReport`, `MODEL_TIERS`): Claude Haiku 5.5 (`claude-haiku-5-5`, `@ai-sdk/anthropic`) is primary; if it errors, or its output fails `validateReportText` (banned openers, word-count sanity, contradicting the wind onshore/offshore ground truth, inventing a crowd count, leaning on a gated stock phrase, quoting the surf size in feet, restating the spot's cardinal orientation, naming a weekday that isn't today's, or saying "tonight"/"tomorrow" after midnight), the prompt is retried against OpenAI `gpt-6-luna` (`@ai-sdk/openai`, Responses API) as a secondary model. Generation is `generateText` with `Output.object` (AI SDK 7 — `generateObject` is deprecated), which gives both tiers constrained decoding for the schema. Neither tier is sent a temperature; both models reject one.
 
@@ -29,7 +29,7 @@ Reasoning is set per tier in `MODEL_TIERS`, and both settings were measured, not
 The retry prompt is **not** byte-identical to the first: the previous tier's `validateReportText` issues are appended to it. Retrying unchanged wastes the tier — the second model can't know why the first was rejected and independently trips the same rule. Observed before this was added: Haiku's `"get your feet wet"` was followed by gpt-4o-mini's `"quick and choppy"`, dropping a report to the deterministic template. If both tiers fail, `createEnhancedFallbackReport` produces a deterministic, non-AI template from the same surf data. `generation_meta.backend` on the returned report records which tier actually won (`anthropic-primary` / `openai-secondary` / `bun-fallback`).
 
 **Cron flow:**
-1. GitHub Actions calls `POST /cron/generate-fresh-report` with `{ cronSecret, vercelUrl }`
+1. The Next.js app's `/api/admin/request-forecast` (run by the `surf-forecast` Vercel schedule) calls `POST /cron/generate-fresh-report` with `{ cronSecret, vercelUrl }`
 2. This service fetches `vercelUrl/api/surfability`
 3. Runs the model fallback ladder above via `generateText` + `Output.object` (Vercel AI SDK 7)
 4. POSTs result to `vercelUrl/api/admin/save-report`
@@ -103,7 +103,7 @@ Both are underpowered within a single 10-report run. To evaluate a prompt change
 
 ## Deployment
 
-Docker on Coolify. Set the **Base Directory** in Coolify source settings to `/bun-service`.
+Vercel project `swells-ai` with root directory `bun-service/`. Deploy with `vercel deploy --prod` from `bun-service/`, or connect the project to this repo with that root directory.
 
 ## Environment Variables
 

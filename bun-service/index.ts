@@ -927,7 +927,7 @@ function createEnhancedFallbackReport(surfData: any, windMph: number, ctx: Locat
   return `${paragraph1}\n\n${spotNote} ${tideNote}. ${verdict}`
 }
 
-async function handleRequest(req: Request): Promise<Response> {
+export async function handleRequest(req: Request): Promise<Response> {
   const url = new URL(req.url)
   const method = req.method
 

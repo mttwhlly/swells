@@ -1,0 +1,4 @@
+eval
+*.test.ts
+Dockerfile
+node_modules
