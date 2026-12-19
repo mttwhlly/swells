@@ -12,9 +12,8 @@ const CACHE_STRATEGIES = {
 };
 
 // Routes that must always hit the network untouched: cron/admin actions,
-// form submissions, per-report audio (not worth the Cache Storage quota),
-// and health checks.
-const PASSTHROUGH_PREFIXES = ['/api/admin', '/api/location-request', '/api/audio-report', '/api/health'];
+// form submissions and health checks.
+const PASSTHROUGH_PREFIXES = ['/api/admin', '/api/location-request', '/api/health'];
 
 self.addEventListener('install', () => {
   self.skipWaiting();

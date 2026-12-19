@@ -252,8 +252,8 @@ const allReports: Array<{ label: string; text: string }> = []
 const fallbackLabels = new Set<string>()
 const outcomes: ReportOutcome[] = []
 
-// recommendations.timing_advice isn't shown anywhere in the app today (no component, the
-// audio narration or push reads it), so it isn't gated — a rejection would cost a tier for
+// recommendations.timing_advice isn't shown anywhere in the app today (no component or
+// push reads it), so it isn't gated — a rejection would cost a tier for
 // an invisible field. Monitored instead, so the data exists if it's ever surfaced.
 const timingAdviceWrongDay: Array<{ label: string; advice: string; word: string }> = []
 
